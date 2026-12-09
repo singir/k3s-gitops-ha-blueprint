@@ -1,0 +1,9 @@
+defaultNamespace: apps
+helm:
+  takeOwnership: true
+  timeoutSeconds: 300
+targetCustomizations:
+  - name: ha-cluster
+    clusterSelector:
+      matchLabels:
+        env: production

@@ -1,0 +1,53 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: app-state-pvc
+  namespace: apps
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: longhorn-fast
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ha-service
+  namespace: apps
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: ha-service
+  template:
+    metadata:
+      labels:
+        app: ha-service
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: ha-service
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node-role.kubernetes.io/storage-edge
+                    operator: DoesNotExist
+      containers:
+        - name: app
+          image: python:3.12-slim
+          ports:
+            - containerPort: 8080
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: app-state-pvc
